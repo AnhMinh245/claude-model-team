@@ -1,0 +1,77 @@
+# Model team — a Claude Code panel
+
+A side pane for Claude Code that shows which models are working in the current chat and what they cost you:
+
+- **Lead**: the main model, its effort level, and how much of the 5-hour limit the last turn used.
+- **Advisor**: the model set with `/advisor` and how many times it was called.
+- **Subagents**: each run with its type, model, duration and tokens.
+- **Context**: how full the context window is.
+- **Tokens by model**: fresh tokens per model, with cache reads counted separately.
+- **Cache**: warm or cold, time left, the lead's hit rate, and why the cache last missed.
+- **Plan limits**: 5-hour and weekly use, when each resets, and whether you are ahead of an even pace.
+- **Suggestions**: up to three next steps, such as `/plan` before a big change, `/compact` when context is high, or a Sonnet subagent to build an approved plan. Each one has a button that fills in the command. You still press Enter yourself.
+- **Agents by model**: every agent type you have, grouped by the model it runs on.
+- **Recent**: a short log of what just happened.
+
+The pane draws in the terminal, the desktop app and VS Code. Minimized as a widget, it shows only the lead, the advisor and the number of running subagents.
+
+## Install
+
+At the prompt of a terminal Claude Code session:
+
+```
+/plugin install model-team --marketplace AnhMinh245/claude-model-team
+```
+
+Answer `y` to add the marketplace, then press Enter to pick the user scope.
+
+From a shell:
+
+```
+claude plugin install model-team --marketplace AnhMinh245/claude-model-team
+```
+
+In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `AnhMinh245/claude-model-team`, then **Add plugin**. A plugin installed from a terminal at the user scope also loads in the desktop app's Code tab.
+
+## Use
+
+The pane opens by itself when a session starts. To show or hide it:
+
+- type `/model-team`, or
+- right-click in the transcript and choose **Model team panel**. This works even while a turn is running.
+
+The pane remembers whether you hid it, and new chats follow that choice.
+
+### Plan-mode nudge
+
+By default the mod adds one short, fixed paragraph to the main model's system prompt. It asks the model to suggest plan mode before a change that spans several files. The text never changes, so the prompt cache keeps working. To turn it off or back on:
+
+- `/model-team nudge off` / `/model-team nudge on`, or
+- the **Turn off / Turn on** link at the bottom of the pane, or the right-click menu.
+
+The setting applies to new requests and new chats. Chats that are already open keep their setting until they restart.
+
+## What it reads and stores
+
+- It reads the agent files in `~/.claude/agents` and in the project's `.claude/agents`, only the `name:` and `model:` lines of their front matter.
+- It stores three values in the plugin's own store: whether the pane opens by itself, whether the nudge is on, and the model each agent type last ran on.
+- It sends nothing anywhere and makes no model calls of its own.
+
+## Develop
+
+```
+claude plugin validate .
+claude plugin test .
+```
+
+To run it from a clone without installing:
+
+```
+claude --plugin-dir /path/to/claude-model-team
+```
+
+Once Claude Code has loaded the mod, it writes the type files under `.claude-plugin/types/` (ignored by git). After that, `npx -y -p typescript tsc -p . --noEmit` type-checks the mod.
+
+## License
+
+MIT

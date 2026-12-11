@@ -1,0 +1,11 @@
+{
+  "name": "claude-model-team",
+  "owner": { "name": "AnhMinh245" },
+  "plugins": [
+    {
+      "name": "model-team",
+      "source": "./",
+      "description": "Pane showing the lead model, the advisor, subagents with their models and tokens, prompt cache, plan-limit pace, and plan-mode tips"
+    }
+  ]
+}

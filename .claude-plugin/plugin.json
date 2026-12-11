@@ -1,0 +1,6 @@
+{
+  "name": "model-team",
+  "version": "0.2.0",
+  "description": "Pane showing the lead model, the advisor, subagents with their models and tokens, prompt cache, plan-limit pace, and plan-mode tips",
+  "types": "./types/index.d.ts"
+}
