@@ -1,5 +1,11 @@
 # Model team — a Claude Code panel
 
+<p align="center">
+  <img src="docs/model-team-pane.png" alt="The Model team pane: lead and advisor tiles, subagent runs, tokens by model, prompt cache, plan limits, suggestions, agents by model and a recent log" width="380">
+  <br>
+  <sub>Illustration with sample data, as the pane looks in the desktop app with a dark theme.</sub>
+</p>
+
 A side pane for Claude Code that shows which models are working in the current chat and what they cost you:
 
 - **Lead**: the main model, its effort level, and how much of the 5-hour limit the last turn used.
