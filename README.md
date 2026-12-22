@@ -1,7 +1,7 @@
 # Model team — a Claude Code panel
 
 <p align="center">
-  <img src="docs/model-team-pane.png" alt="The Model team pane: lead tile, subagent runs, tokens by model, prompt cache, plan limits, suggestions, agents by model and a recent log" width="380">
+  <img src="docs/model-team-pane.png" alt="The Model team pane: lead, context, subagent and token tiles, subagent runs, tokens by model, prompt cache, plan limits, suggestions, agents by model and a recent log" width="380">
   <br>
   <sub>Illustration with sample data, as the pane looks in the desktop app with a dark theme.</sub>
 </p>
@@ -38,6 +38,19 @@ claude plugin install model-team --marketplace AnhMinh245/claude-model-team
 
 In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `AnhMinh245/claude-model-team`, then **Add plugin**. A plugin installed from a terminal at the user scope also loads in the desktop app's Code tab.
 
+## Update
+
+From a shell, then restart Claude Code:
+
+```
+claude plugin marketplace update claude-model-team
+claude plugin update model-team@claude-model-team
+```
+
+To get new versions by themselves, type `/plugin`, open **Marketplaces**, select `claude-model-team` and turn auto-update on. It is off by default for marketplaces like this one.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed. To hear about new versions, choose **Watch → Custom → Releases** on GitHub.
+
 ## Use
 
 In the desktop app and VS Code the pane opens by itself when a session starts. In a terminal it stays closed, and the number of running subagents (`⚡2`) is added to your status line instead. To show or hide the pane:
@@ -63,6 +76,8 @@ The setting applies to new requests and new chats. Chats that are already open k
 - It sends nothing anywhere and makes no model calls of its own.
 
 ## Develop
+
+Raise `version` in `.claude-plugin/plugin.json` with every release: Claude Code only updates an installed plugin when that number changes.
 
 ```
 claude plugin validate .
