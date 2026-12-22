@@ -949,17 +949,6 @@ export const register: Register = on => {
     // Bars return once a second model (a subagent) has tokens to compare against.
     const tokenRows = tokens.map(x => {
       const share = x.count / Math.max(total, 1)
-      if (tokens.length === 1) {
-        return (
-          <Box key={x.model} flexDirection="row" justifyContent="space-between" gap={1}>
-            <Text>
-              <Text color={colorOf(x.model)}>● </Text>
-              {pretty(x.model)}
-            </Text>
-            <Text dimColor>{compact(x.count)} · only model so far</Text>
-          </Box>
-        )
-      }
       return meter(
         x.model,
         pretty(x.model),
@@ -1252,15 +1241,6 @@ export const register: Register = on => {
               {t.lastTurn5h >= 0 && metaText(`last turn ${Math.round(t.lastTurn5h)}% of 5h`)}
             </Box>,
           )}
-        </Box>
-        <Box flexDirection="row" gap={1}>
-          {tile(
-            'agents',
-            '⚡ SUBAGENTS',
-            running.length > 0 ? colorOf(running[0]?.model ?? '') : MUTED,
-            `${running.length} running`,
-            metaText(`${t.agents.length} this chat`),
-          )}
           {tile(
             'context',
             '◔ CONTEXT',
@@ -1273,27 +1253,36 @@ export const register: Register = on => {
             ),
           )}
         </Box>
+        <Box flexDirection="row" gap={1}>
+          {tile(
+            'agents',
+            '⚡ SUBAGENTS',
+            running.length > 0 ? colorOf(running[0]?.model ?? '') : MUTED,
+            `${running.length} running`,
+            metaText(`${t.agents.length} this chat`),
+          )}
+          {tile(
+            'tokens',
+            '▤ TOKENS',
+            tokens.length === 1 ? colorOf(tokens[0]?.model ?? '') : MUTED,
+            compact(total),
+            metaText(
+              tokens.length === 0
+                ? 'from the next request'
+                : cachedTotal > 0
+                  ? `+${compact(cachedTotal)} cached`
+                  : tokens.length === 1
+                    ? pretty(tokens[0]?.model ?? '')
+                    : `${tokens.length} models`,
+            ),
+          )}
+        </Box>
 
         {/* Subagent runs: only once there are some; the tile covers the empty case */}
         {runRows.length > 0 && card('runs', heading('⚡', 'SUBAGENT RUNS'), 1, runRows)}
 
-        {/* Tokens by model */}
-        {card('tokens', heading('▤', 'TOKENS', compact(total)), 2, [
-          ...(tokenRows.length > 0
-            ? tokenRows
-            : [
-                <Text key="none" size="footnote" dimColor>
-                  Counted from the next request on.
-                </Text>,
-              ]),
-          ...(cachedTotal > 0
-            ? [
-                <Text key="cached" size="footnote" dimColor>
-                  + {compact(cachedTotal)} re-read from cache (not in the bars)
-                </Text>,
-              ]
-            : []),
-        ])}
+        {/* Tokens split by model: with one model the tile above already says it all */}
+        {tokens.length > 1 && card('tokens-by-model', heading('▤', 'TOKENS BY MODEL'), 2, tokenRows)}
 
         {/* Prompt cache of the main conversation */}
         {cacheRows.length > 0 && card('cache', heading('❄', 'CACHE', cache ? `${cache.ttl} TTL` : undefined), 0, cacheRows)}

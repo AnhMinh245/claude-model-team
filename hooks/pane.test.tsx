@@ -181,6 +181,9 @@ test('the pane still draws a few turns in, with subagents, limits and tips', asy
       expect((await ui.find({ type: 'Text', text: /last miss/ }))?.text).toContain('cache expired (1 h)')
       expect((await ui.find({ type: 'Text', text: /re-writes/ }))?.text).toContain('180k')
       expect((await ui.find({ type: 'Text', text: /last turn/ }))?.text).toContain('4% of 5h')
+      // Several models: the total and cache reads in the tile, the split in its own card.
+      expect((await ui.find({ type: 'Text', text: /cached$/ }))?.text).toBe('+10.4M cached')
+      expect(await ui.find({ type: 'Text', text: /TOKENS BY MODEL/ })).toBeDefined()
       await ui.unmount()
     }
   }
@@ -368,6 +371,21 @@ test('the status line keeps its own text and adds the running subagents', async 
   expect(await line()).toBe('homelab | main')
   await $.agent.spawn({ tool_use_id: 't9', subagentType: 'Explore', description: 'x', prompt: 'x' } as never)
   expect(await line()).toBe('homelab | main \u001b[2m|\u001b[0m ⚡1')
+})
+
+test('with one model the tokens tile stands alone, with no split card', async ($, on) => {
+  const one = { ...BUSY_TEAM, agents: [], tokens: [{ model: 'claude-sonnet-5-5', count: 100000, cached: 0 }] }
+  on('state.get', (_, e) => {
+    const key = (e as unknown as { key: string }).key
+    if (key === 'team') return { value: { value: { shape: 'team-7', value: one }, version: 1 } }
+    return { value: { value: undefined, version: 0 } }
+  })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns: 40 } })
+  expect((await ui.find({ type: 'Text', text: /TOKENS/ }))?.text).toBe('▤ TOKENS')
+  expect(await ui.find({ type: 'Text', text: /100k/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /TOKENS BY MODEL/ })).toBeUndefined()
+  await ui.unmount()
 })
 
 // ---------- event → state: the hooks that feed the pane ----------
