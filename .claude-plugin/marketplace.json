@@ -5,7 +5,7 @@
     {
       "name": "model-team",
       "source": "./",
-      "description": "Pane showing the lead model, the advisor, subagents with their models and tokens, prompt cache, plan-limit pace, and plan-mode tips"
+      "description": "Pane showing the lead model, subagents with their models and tokens, prompt cache, plan-limit pace, and plan-mode tips"
     }
   ]
 }

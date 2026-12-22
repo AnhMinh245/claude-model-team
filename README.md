@@ -1,7 +1,7 @@
 # Model team — a Claude Code panel
 
 <p align="center">
-  <img src="docs/model-team-pane.png" alt="The Model team pane: lead and advisor tiles, subagent runs, tokens by model, prompt cache, plan limits, suggestions, agents by model and a recent log" width="380">
+  <img src="docs/model-team-pane.png" alt="The Model team pane: lead tile, subagent runs, tokens by model, prompt cache, plan limits, suggestions, agents by model and a recent log" width="380">
   <br>
   <sub>Illustration with sample data, as the pane looks in the desktop app with a dark theme.</sub>
 </p>
@@ -9,7 +9,6 @@
 A side pane for Claude Code that shows which models are working in the current chat and what they cost you:
 
 - **Lead**: the main model, its effort level, and how much of the 5-hour limit the last turn used.
-- **Advisor**: the model set with `/advisor` and how many times it was called.
 - **Subagents**: each run with its type, model, duration and tokens.
 - **Context**: how full the context window is.
 - **Tokens by model**: fresh tokens per model, with cache reads counted separately.
@@ -19,7 +18,7 @@ A side pane for Claude Code that shows which models are working in the current c
 - **Agents by model**: every agent type you have, grouped by the model it runs on.
 - **Recent**: a short log of what just happened.
 
-The pane draws in the terminal, the desktop app and VS Code. Minimized as a widget, it shows only the lead, the advisor and the number of running subagents.
+The pane draws in the terminal, the desktop app and VS Code. Minimized as a widget, it shows only the lead and the number of running subagents.
 
 ## Install
 
@@ -41,12 +40,12 @@ In the desktop app, where `/plugin` does not run: click **+** next to the prompt
 
 ## Use
 
-The pane opens by itself when a session starts. To show or hide it:
+In the desktop app and VS Code the pane opens by itself when a session starts. In a terminal it stays closed, and the number of running subagents (`⚡2`) is added to your status line instead. To show or hide the pane:
 
 - type `/model-team`, or
 - right-click in the transcript and choose **Model team panel**. This works even while a turn is running.
 
-The pane remembers whether you hid it, and new chats follow that choice.
+In the desktop app and VS Code the pane remembers whether you hid it, and new chats follow that choice. In a terminal the choice covers the current chat only.
 
 ### Plan-mode nudge
 

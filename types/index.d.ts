@@ -41,9 +41,6 @@ export type Team = {
   lead: string
   effort: string
   leadRequests: number
-  advisor: string
-  advisorCalls: number
-  lastAdvisorAt: number
   agents: AgentRun[]
   tokens: { model: string; count: number; cached: number }[]
   // The lead's own input tokens, split by how the prompt cache served them.

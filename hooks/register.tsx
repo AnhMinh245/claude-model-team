@@ -25,9 +25,6 @@ const EMPTY: Team = {
   lead: '',
   effort: '',
   leadRequests: 0,
-  advisor: '',
-  advisorCalls: 0,
-  lastAdvisorAt: 0,
   agents: [],
   tokens: [],
   cache: { read: 0, write: 0, fresh: 0 },
@@ -42,7 +39,7 @@ const EMPTY: Team = {
 
 // Change the tag when Team's fields change: it declines what an older version stored.
 const team = atom({ plugin: 'model-team', key: 'team' } as const, EMPTY, {
-  shape: 'team-6',
+  shape: 'team-7',
 })
 
 // Agent types the engine offers the model (built-in, plugin, project, user), from agent.offer.
@@ -256,13 +253,18 @@ const addLog = (who: string, text: string, at: number) => (t: Team): Team => ({
 
 // ---------- functions that take $ (must sit at the top of the file) ----------
 
-// Reads the lead (the main loop's model, as /model shows it) and the advisor (settings),
-// so both are right before the first request and after a /model or /advisor switch.
-async function readAdvisor($: EngineInterface) {
-  const value = await $.settings.read({ key: 'advisorModel' })
-  const advisor = typeof value === 'string' ? value : ''
+// Reads the lead (the main loop's model, as /model shows it), so it is right before the first
+// request and after a /model switch.
+async function readLead($: EngineInterface) {
   const lead = await $.session.model().catch(() => '')
-  await update($, team, t => ({ ...t, advisor, lead: lead || t.lead }))
+  if (lead) await update($, team, t => ({ ...t, lead }))
+}
+
+// True when an app that has room beside the chat (desktop, VS Code) draws this session. In a
+// plain terminal the pane would take the chat's columns, so there the status line carries the
+// numbers and the pane opens only when asked for.
+async function hasApp($: EngineInterface): Promise<boolean> {
+  return (await $.session.surfaces()).some(s => s === 'desktop' || s === 'vscode')
 }
 
 // Stores a usage reading (from $.session.usage() or a session.measure event), so drawing the
@@ -368,12 +370,12 @@ async function setNudge($: EngineInterface, on: boolean): Promise<string> {
   return `Plan-mode nudge ${on ? 'on' : 'off'}. Applies from the next request here and in new chats (one prompt-cache rewrite); chats already open keep their setting until restarted.`
 }
 
-// Opens the pane unasked when the person has not turned it off, a surface is attached to draw
-// it, and it is not already up. Never throws: a failed open waits for the next attach.
+// Opens the pane unasked when the person has not turned it off, an app is attached to draw it,
+// and it is not already up. Never throws: a failed open waits for the next attach.
 async function autoOpen($: EngineInterface) {
   try {
     if ((await $.store.get(AUTO_OPEN)) === false) return
-    if ((await $.session.surfaces()).length === 0) return
+    if (!(await hasApp($))) return
     if (await isPaneShown($)) return
     await $.ui.open({ id: PANE, title: TITLE })
   } catch {
@@ -381,19 +383,22 @@ async function autoOpen($: EngineInterface) {
   }
 }
 
-// Shows the pane if hidden, hides it if shown, and remembers the choice for new chats.
+// Shows the pane if hidden, hides it if shown. In an app the choice is remembered for new
+// chats; in a terminal it covers this chat only, so it never changes what the app does.
 async function togglePane($: EngineInterface): Promise<string> {
   if (await isPaneShown($)) {
     await $.ui.close({ id: PANE })
+    if (!(await hasApp($))) return 'Model team pane hidden in this chat.'
     await $.store.set(AUTO_OPEN, false)
 
     return 'Model team pane hidden. It stays hidden in new chats until you show it again.'
   }
   const opened = await $.ui.open({ id: PANE, title: TITLE })
+  const inApp = await hasApp($).catch(() => false)
   // Remembering the choice and fresh numbers come after the pane is up: neither can stop it.
   try {
-    await $.store.set(AUTO_OPEN, true)
-    await readAdvisor($)
+    if (inApp) await $.store.set(AUTO_OPEN, true)
+    await readLead($)
     await readRoster($)
     await refreshUsage($)
   } catch {
@@ -401,7 +406,9 @@ async function togglePane($: EngineInterface): Promise<string> {
   }
 
   return opened.isPlaced
-    ? 'Model team pane shown. It opens by itself in new chats.'
+    ? inApp
+      ? 'Model team pane shown. It opens by itself in new chats.'
+      : 'Model team pane shown in this chat. /model-team hides it.'
     : `Model team pane is open but not drawn: ${opened.reason}`
 }
 
@@ -443,7 +450,7 @@ export const register: Register = on => {
     try {
       await readNudge($)
       await readLearned($)
-      await readAdvisor($)
+      await readLead($)
       await readRoster($)
       await refreshUsage($)
     } catch {
@@ -478,6 +485,16 @@ export const register: Register = on => {
     return { text: await togglePane($) }
   })
 
+  // The terminal's status line: the person's own command output, plus the subagents running now.
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    const running = (await read($, team)).agents.filter(a => a.status === 'running').length
+    if (running === 0) return next(e)
+    const own = e.props.text?.trimEnd()
+    const count = `⚡${running}`
+
+    return next({ ...e, props: { ...e.props, text: own ? `${own} \u001b[2m|\u001b[0m ${count}` : count } })
+  })
+
   // Right-click anywhere in the transcript: one row that shows or hides the pane at once,
   // even mid-turn. Other plugins' rows are kept (next(e) is part of the answer).
   on('ui.render', { component: 'ContextMenu' }, async ($, e, next) => {
@@ -497,9 +514,13 @@ export const register: Register = on => {
     )
   })
 
-  // Closing the pane by its close mark counts as turning it off.
+  // Closing the pane by its close mark in an app counts as turning it off.
   on('ui.close', async ($, e, next) => {
-    if (e.id === PANE && e.origin.kind === 'person') await safely(() => $.store.set(AUTO_OPEN, false))
+    if (e.id === PANE && e.origin.kind === 'person') {
+      await safely(async () => {
+        if (await hasApp($)) await $.store.set(AUTO_OPEN, false)
+      })
+    }
 
     return next(e)
   })
@@ -530,12 +551,12 @@ export const register: Register = on => {
   // The 5-hour limit's use when the lead's turn began, to tell what the turn itself used.
   let turnStart5h: number | undefined
 
-  // The advisor may be switched with /advisor between turns.
+  // The lead may be switched with /model between turns.
   on('turn.start', async ($, e, next) => {
     if (!e.agentId) {
       turnFiles = new Set<string>()
       await safely(async () => {
-        await readAdvisor($)
+        await readLead($)
         const t = await read($, team)
         turnPlanned = t.inPlan || t.planExited
         turnStart5h = await fiveHourNow($)
@@ -636,8 +657,6 @@ export const register: Register = on => {
 
     await safely(async () => {
       const now = await $.clock.now().catch(() => 0)
-      const who = e.agentId ? 'subagent' : 'lead'
-      const advised = (result.serverToolUses ?? []).filter(u => u.name === 'advisor')
       const usage = result.usage
 
       await update($, team, t => {
@@ -684,10 +703,6 @@ export const register: Register = on => {
               },
             }
           }
-        }
-        if (advised.length > 0) {
-          acc = { ...acc, advisorCalls: acc.advisorCalls + advised.length, lastAdvisorAt: now }
-          acc = addLog(pretty(acc.advisor || 'advisor'), `advice → ${who}`, now)(acc)
         }
 
         return acc
@@ -771,9 +786,6 @@ export const register: Register = on => {
           <Text weight="semibold">
             <Text color={colorOf(lead)}>● </Text>
             {pretty(lead)}
-          </Text>
-          <Text dimColor size="footnote">
-            ✦ {t.advisor ? `${pretty(t.advisor)} · ${t.advisorCalls} calls` : 'no advisor'}
           </Text>
           <Text dimColor size="footnote">
             ⚡ {running.length} running
@@ -1127,10 +1139,6 @@ export const register: Register = on => {
       { key: 'ctx-soon', icon: '◐', color: WARN, text: `Context ${ctx}%. Compact soon to keep answers sharp.`, cmd: '/compact' },
       ctx >= 60 && ctx < 80 && !t.inPlan,
     )
-    add(
-      { key: 'advisor', icon: '✦', color: colorOf('opus'), text: `No advisor. Let Opus review ${leadName}'s hard calls.`, cmd: '/advisor opus' },
-      !t.advisor && !leadIsStrong && lead !== '—',
-    )
     const tipRows = tips.slice(0, 3).map(tip => (
       <Box key={tip.key} flexDirection="column" gap="xs">
         <Box flexDirection="row" gap={1}>
@@ -1243,17 +1251,6 @@ export const register: Register = on => {
               )}
               {t.lastTurn5h >= 0 && metaText(`last turn ${Math.round(t.lastTurn5h)}% of 5h`)}
             </Box>,
-          )}
-          {tile(
-            'advisor',
-            '✦ ADVISOR',
-            t.advisor ? colorOf(t.advisor) : MUTED,
-            t.advisor ? pretty(t.advisor) : 'Off',
-            metaText(
-              t.advisor
-                ? `${t.advisorCalls} calls${t.lastAdvisorAt ? ` · ${clock(t.lastAdvisorAt)}` : ''}`
-                : '/advisor opus',
-            ),
           )}
         </Box>
         <Box flexDirection="row" gap={1}>

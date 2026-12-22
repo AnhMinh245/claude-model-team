@@ -18,7 +18,6 @@ const PANE = {
 test('the pane draws its tiles and sections at narrow and wide widths', async ($, on) => {
   on('command.register', () => ({ value: { command: 'model-team' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
 
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
@@ -28,7 +27,7 @@ test('the pane draws its tiles and sections at narrow and wide widths', async ($
       const ui = await $.ui.mount({ ...PANE, surface, props: { ...PANE.props, bodyColumns } })
 
       expect((await ui.find({ type: 'Text', text: /LEAD/ }))?.text).toContain('LEAD')
-      expect((await ui.find({ type: 'Text', text: /ADVISOR/ }))?.text).toContain('ADVISOR')
+      expect(await ui.find({ type: 'Text', text: /ADVISOR/i })).toBeUndefined()
       expect((await ui.find({ type: 'Text', text: /TOKENS/ }))?.text).toContain('TOKENS')
       await ui.unmount()
     }
@@ -36,7 +35,6 @@ test('the pane draws its tiles and sections at narrow and wide widths', async ($
 })
 
 test('the widget shows a three-line glance', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
 
   const ui = await $.ui.mount({
     ...PANE,
@@ -49,7 +47,6 @@ test('the widget shows a three-line glance', async ($, on) => {
 })
 
 test('no suggestions card while there is nothing to suggest', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns: 40 } })
 
@@ -58,7 +55,6 @@ test('no suggestions card while there is nothing to suggest', async ($, on) => {
 })
 
 test('a big request outside plan mode brings a /plan tip that fills the prompt', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('prompt.submit', (_, e) => e)
   on('ui.toast', () => ({ value: undefined }))
   const filled: string[] = []
@@ -97,7 +93,6 @@ test('a big-looking prompt is told apart from a small one', async () => {
 })
 
 test('the right-click menu row shows the pane, even with no command typed', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('ui.panes', () => ({ value: [] }))
   const opened: string[] = []
   on('ui.open', (_, e) => {
@@ -123,9 +118,6 @@ const BUSY_TEAM = {
   lead: 'claude-opus-5-5',
   effort: 'high',
   leadRequests: 42,
-  advisor: 'opus',
-  advisorCalls: 3,
-  lastAdvisorAt: 1795526482964,
   agents: [
     { id: 'a1', type: 'Explore', desc: 'Find the EPUB sources', model: 'claude-haiku-5-5', status: 'completed', startedAt: 1, endedAt: 9000, tokens: 80000, cached: 400000 },
     { id: 'a2', type: 'general-purpose', desc: 'Write the build script for all 13 volumes', model: 'claude-sonnet-5-5', status: 'running', startedAt: 2, tokens: 0, cached: 0 },
@@ -156,10 +148,9 @@ const BUSY_TEAM = {
 }
 
 test('the pane still draws a few turns in, with subagents, limits and tips', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('state.get', (_, e) => {
     const key = (e as unknown as { key: string }).key
-    if (key === 'team') return { value: { value: { shape: 'team-6', value: BUSY_TEAM }, version: 1 } }
+    if (key === 'team') return { value: { value: { shape: 'team-7', value: BUSY_TEAM }, version: 1 } }
     if (key === 'usageSnap') {
       return {
         value: {
@@ -200,7 +191,7 @@ test('the pane still draws a few turns in, with subagents, limits and tips', asy
 const seed = (on: On, team: object, fiveHour: number, ctxPct: number, promptCache?: object) => {
   on('state.get', (_, e) => {
     const key = (e as unknown as { key: string }).key
-    if (key === 'team') return { value: { value: { shape: 'team-6', value: team }, version: 1 } }
+    if (key === 'team') return { value: { value: { shape: 'team-7', value: team }, version: 1 } }
     if (key === 'usageSnap') {
       return {
         value: {
@@ -300,7 +291,6 @@ for (const [name, ctxPct, shown] of WRAP_UP_CASES) {
 
 test('with no surface attached the pane is not opened, so no no-surface error', async ($, on) => {
   on('command.register', () => ({ value: { command: 'model-team' } }))
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('session.surfaces', () => ({ value: [] }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   const opened: string[] = []
@@ -311,6 +301,73 @@ test('with no surface attached the pane is not opened, so no no-surface error', 
 
   await $.session.start({ cwd: '/', surface: null, isInteractive: true } as never)
   expect(opened).toEqual([])
+})
+
+for (const [surface, opens] of [['terminal', false], ['desktop', true], ['vscode', true]] as const) {
+  test(`a new ${surface} chat ${opens ? 'opens' : 'does not open'} the pane by itself`, async ($, on) => {
+    on('command.register', () => ({ value: { command: 'model-team' } }))
+    on('session.surfaces', () => ({ value: [surface] }))
+    on('session.start', (_, e) => ({ cwd: e.cwd }))
+    on('ui.panes', () => ({ value: [] }))
+    on('store.get', () => ({ value: undefined }))
+    const opened: string[] = []
+    on('ui.open', (_, e) => {
+      opened.push(e.id)
+      return { value: { isPlaced: true } }
+    })
+
+    await $.session.start({ cwd: '/', surface, isInteractive: true })
+    expect(opened).toEqual(opens ? ['model-team'] : [])
+  })
+
+  test(`/model-team in ${surface} ${opens ? 'remembers' : 'does not remember'} the choice`, async ($, on) => {
+    on('session.surfaces', () => ({ value: [surface] }))
+    let isShown = false
+    on('ui.panes', () => ({ value: isShown ? [{ id: 'model-team', isShown: true }] : [] }) as never)
+    on('ui.open', () => {
+      isShown = true
+      return { value: { isPlaced: true } }
+    })
+    on('ui.close', () => {
+      isShown = false
+      return { value: undefined }
+    })
+    const stored: unknown[] = []
+    on('store.set', (_, e) => {
+      if (e.key === 'autoOpen') stored.push(e.value)
+      return { value: undefined }
+    })
+
+    await $.command.run({ command: 'model-team', args: '' } as never)
+    expect(isShown).toBe(true)
+    await $.command.run({ command: 'model-team', args: '' } as never)
+    expect(isShown).toBe(false)
+    expect(stored).toEqual(opens ? [true, false] : [])
+  })
+}
+
+test('the status line keeps its own text and adds the running subagents', async ($, on) => {
+  // What the mod hands the engine to draw: `text` may hold escape sequences, a Text child may not.
+  let drawn: string | null = null
+  on('ui.render', { component: 'StatusLine' }, (_, e) => {
+    drawn = e.props.text
+    return { type: 'Text', props: {}, children: ['line'] } as never
+  })
+  on('agent.spawn', () => ({ agentId: 'a9', model: 'claude-haiku-5-5' }) as never)
+  const line = async () => {
+    const ui = await $.ui.mount({
+      plugin: 'claude-code',
+      component: 'StatusLine',
+      surface: 'terminal',
+      props: { text: 'homelab | main', isManaged: false, isWorking: true, maxRows: 5 },
+    } as never)
+    await ui.unmount()
+    return drawn
+  }
+
+  expect(await line()).toBe('homelab | main')
+  await $.agent.spawn({ tool_use_id: 't9', subagentType: 'Explore', description: 'x', prompt: 'x' } as never)
+  expect(await line()).toBe('homelab | main \u001b[2m|\u001b[0m ⚡1')
 })
 
 // ---------- event → state: the hooks that feed the pane ----------
@@ -361,7 +418,6 @@ const mountPane = ($: any) =>
   $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns: 48 } })
 
 test('three files edited by the lead without a plan are flagged when the turn ends', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('session.usage', () => ({ value: usageOf(40) }) as never)
   on('tool.call', () => ({ result: 'ok' }) as never)
   on('turn.start', (_, e) => ({ turnId: e.turnId }) as never)
@@ -379,7 +435,6 @@ test('three files edited by the lead without a plan are flagged when the turn en
 })
 
 test('tokens add up per model, per subagent run, and into the lead cache hit rate', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('session.usage', () => ({ value: usageOf(10) }) as never)
   on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'ag1' }) as never)
   const step = stepper(on)
@@ -398,7 +453,6 @@ test('tokens add up per model, per subagent run, and into the lead cache hit rat
 })
 
 test('a subagent that reports back is shown completed', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'ag2' }) as never)
   on('agent.report', () => ({ text: 'done' }) as never)
 
@@ -412,7 +466,6 @@ test('a subagent that reports back is shown completed', async ($, on) => {
 })
 
 test('the cache card follows session.measure: warm with time left, then cold', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('session.measure', (_, e) => ({ changed: e.changed }) as never)
 
   const measure = (promptCache: object) =>
@@ -445,7 +498,6 @@ test('pace compares use with an even spend across the window', async () => {
 })
 
 test('a turn that moves the 5-hour limit from 40% to 43% shows "last turn 3%"', async ($, on) => {
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }) as never)
   on('turn.complete', () => ({ text: '' }) as never)
   let fiveHour = 40
@@ -465,7 +517,6 @@ test('a turn that moves the 5-hour limit from 40% to 43% shows "last turn 3%"', 
 test('the plan-mode nudge can be switched off and on again', async ($, on) => {
   memStore(on)
   on('command.register', () => ({ value: { command: 'model-team' } }))
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('prompt.compose', () => ({ sections: [] }) as never)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
@@ -483,7 +534,6 @@ test('the plan-mode nudge can be switched off and on again', async ($, on) => {
 
 test('offered agent types join the roster, and a spawn teaches their model', async ($, on) => {
   memStore(on)
-  on('settings.read', () => ({ value: { advisorModel: 'opus' } }))
   on('agent.offer', () => ({ isOffered: true }) as never)
   on('agent.spawn', () => ({ model: 'claude-haiku-5-5', agentId: 'ag3' }) as never)
   // Plan mode with no subagents yet brings the Explore tip.
